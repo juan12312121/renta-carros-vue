@@ -1,0 +1,36 @@
+﻿src/views/admin/AuditoriaView.vue(8,3): error TS6133: 'Calendar' is declared but its value is never read.
+src/views/admin/ConfiguracionView.vue(4,30): error TS6133: 'Moon' is declared but its value is never read.
+src/views/admin/ConfiguracionView.vue(4,36): error TS6133: 'Sun' is declared but its value is never read.
+src/views/admin/ConfiguracionView.vue(4,41): error TS6133: 'Monitor' is declared but its value is never read.
+src/views/admin/ConfiguracionView.vue(7,7): error TS6198: All destructured elements are unused.
+src/views/admin/Dashboard.vue(4,10): error TS6133: 'Sun' is declared but its value is never read.
+src/views/admin/Dashboard.vue(4,15): error TS6133: 'Moon' is declared but its value is never read.
+src/views/admin/Dashboard.vue(4,55): error TS6133: 'AlertCircle' is declared but its value is never read.
+src/views/admin/Dashboard.vue(8,7): error TS6198: All destructured elements are unused.
+src/views/admin/DocumentosView.vue(4,10): error TS6133: 'Search' is declared but its value is never read.
+src/views/admin/DocumentosView.vue(4,73): error TS6133: 'Download' is declared but its value is never read.
+src/views/admin/DocumentosView.vue(4,96): error TS6133: 'XCircle' is declared but its value is never read.
+src/views/admin/MantenimientoView.vue(5,11): error TS6133: 'Wrench' is declared but its value is never read.
+src/views/admin/MensajeriaView.vue(2,15): error TS6133: 'onMounted' is declared but its value is never read.
+src/views/admin/MensajeriaView.vue(4,63): error TS6133: 'Search' is declared but its value is never read.
+src/views/admin/MensajeriaView.vue(42,7): error TS6133: 'getTipoIcon' is declared but its value is never read.
+src/views/admin/NotificacionesView.vue(4,10): error TS6133: 'Bell' is declared but its value is never read.
+src/views/admin/NotificacionesView.vue(4,50): error TS6133: 'Package' is declared but its value is never read.
+src/views/admin/PromocionesView.vue(4,10): error TS6133: 'Search' is declared but its value is never read.
+src/views/admin/PromocionesView.vue(4,18): error TS6133: 'TicketPercent' is declared but its value is never read.
+src/views/admin/PromocionesView.vue(4,33): error TS6133: 'Calendar' is declared but its value is never read.
+src/views/admin/PromocionesView.vue(4,43): error TS6133: 'DollarSign' is declared but its value is never read.
+src/views/admin/ReservasView.vue(4,10): error TS6133: 'Search' is declared but its value is never read.
+src/views/admin/SoporteView.vue(4,46): error TS6133: 'Clock' is declared but its value is never read.
+src/views/admin/SoporteView.vue(4,53): error TS6133: 'CheckCircle' is declared but its value is never read.
+src/views/admin/SoporteView.vue(4,66): error TS6133: 'User' is declared but its value is never read.
+src/views/admin/SoporteView.vue(4,72): error TS6133: 'Filter' is declared but its value is never read.
+src/views/admin/UsuariosView.vue(4,86): error TS6133: 'User' is declared but its value is never read.
+src/views/admin/UsuariosView.vue(4,92): error TS6133: 'CarFront' is declared but its value is never read.
+src/views/client/BookingView.vue(2,36): error TS6133: 'watch' is declared but its value is never read.
+src/views/client/BookingView.vue(13,3): error TS6133: 'Plus' is declared but its value is never read.
+src/views/client/BookingView.vue(14,3): error TS6133: 'ChevronRight' is declared but its value is never read.
+src/views/client/NosotrosView.vue(6,3): error TS6133: 'MapPin' is declared but its value is never read.
+src/views/client/OfertasView.vue(7,3): error TS6133: 'Calendar' is declared but its value is never read.
+src/views/client/ProfileView.vue(95,16): error TS6133: 'confirmPayment' is declared but its value is never read.
+src/views/client/ProfileView.vue(142,16): error TS6133: 'updateIdentityInfo' is declared but its value is never read.
