@@ -180,51 +180,73 @@ let markerEnd: L.Marker | null = null
 const activeLocationType = ref<'recogida' | 'entrega'>('recogida')
 
 function initMap() {
-  if (!mapContainer.value) return
+  console.log('[MAPA] Intentando iniciar...');
+  if (!mapContainer.value) {
+    console.error('[MAPA] Contenedor del mapa no encontrado en el DOM.');
+    return
+  }
 
   // Dar tiempo al navegador para que el contenedor tenga tamaño (Critico en Glassmorphism)
   setTimeout(() => {
-    if (!mapContainer.value || mapInstance) return
+    if (!mapContainer.value) return
+    if (mapInstance) {
+       console.log('[MAPA] Ya existe una instancia, saltando reinicio.');
+       return
+    }
+
+    const w = mapContainer.value.offsetWidth;
+    const h = mapContainer.value.offsetHeight;
+    console.log(`[MAPA] Contenedor detectado. Dimensiones: ${w}x${h}`);
 
     // Coordenadas Ciudad de México por defecto
     const center: [number, number] = [19.4326, -99.1332]
     
-    // Inicializar mapa
-    mapInstance = L.map(mapContainer.value, {
-      scrollWheelZoom: false,
-      zoomControl: true
-    }).setView(center, 13)
+    try {
+      // Inicializar mapa
+      console.log('[MAPA] Creando instancia de Leaflet...');
+      mapInstance = L.map(mapContainer.value, {
+        scrollWheelZoom: false,
+        zoomControl: true
+      }).setView(center, 13)
 
-    // Proveedor estándar OSM (muy estable)
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '&copy; OpenStreetMap contributors'
-    }).addTo(mapInstance)
+      // Proveedor estándar OSM (muy estable)
+      console.log('[MAPA] Cargando TileLayer (OpenStreetMap)...');
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(mapInstance)
 
-    // Forzar recalculo de dimensiones
-    mapInstance.invalidateSize()
-    
-    // Arreglo Nuclear: seguramos que el mapa se estira cada pocos ms al inicio
-    let attempts = 0
-    const checkSize = setInterval(() => {
-      mapInstance?.invalidateSize()
-      if (++attempts > 5) clearInterval(checkSize)
-    }, 400)
+      // Forzar recalculo de dimensiones
+      mapInstance.invalidateSize()
+      
+      // Arreglo Nuclear: seguramos que el mapa se estira cada pocos ms al inicio
+      let attempts = 0
+      const checkSize = setInterval(() => {
+        attempts++
+        console.log(`[MAPA] Forzando re-layout (Intento ${attempts})...`);
+        mapInstance?.invalidateSize()
+        if (attempts > 5) clearInterval(checkSize)
+      }, 500)
 
-    // Fix de Iconos usando URLs absolutas para evitar fallos en Vercel
-    const DefaultIcon = L.icon({
-      iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
-      shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
-      iconSize: [25, 41],
-      iconAnchor: [12, 41],
-      popupAnchor: [1, -34],
-    })
-    L.Marker.prototype.options.icon = DefaultIcon
+      // Fix de Iconos usando URLs absolutas para evitar fallos en Vercel
+      const DefaultIcon = L.icon({
+        iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
+        shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
+        iconSize: [25, 41],
+        iconAnchor: [12, 41],
+        popupAnchor: [1, -34],
+      })
+      L.Marker.prototype.options.icon = DefaultIcon
 
-    mapInstance.on('click', (e: L.LeafletMouseEvent) => {
-      const { lat, lng } = e.latlng
-      setPlace(lat, lng, activeLocationType.value)
-    })
+      mapInstance.on('click', (e: L.LeafletMouseEvent) => {
+        const { lat, lng } = e.latlng
+        setPlace(lat, lng, activeLocationType.value)
+      })
+      
+      console.log('[MAPA] Inicialización completada con éxito.');
+    } catch (err) {
+      console.error('[MAPA] Error al inicializar:', err);
+    }
   }, 500)
 }
 
