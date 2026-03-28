@@ -3,18 +3,43 @@ export const getBaseUrl = () => {
 }
 
 export function getImageUrl(path: string) {
-  if (!path) return '/placeholder-car.png'
+  if (!path) {
+    console.warn('[IMAGE URL] No path provided, using placeholder.');
+    return '/placeholder-car.png'
+  }
 
   let cleanPath = path
+  console.log('[IMAGE URL] Original path:', path);
 
-  // Extraer la ruta relativa si el backend envía una URL absoluta (ej. con localhost, 127.0.0.1)
+  // Handle absolute URLs from local development sent by backend
+  if (cleanPath.startsWith('http')) {
+    if (cleanPath.includes('127.0.0.1') || cleanPath.includes('localhost')) {
+      if (cleanPath.includes('/media/')) {
+        cleanPath = cleanPath.substring(cleanPath.indexOf('/media/'))
+        console.log('[IMAGE URL] Cleaned localhost path:', cleanPath);
+      }
+    } else {
+      console.log('[IMAGE URL] Absolute URL (Prod):', cleanPath);
+      return cleanPath
+    }
+  }
+
+  // Ensure path contains /media/ which is standard for Django media files
   if (cleanPath.includes('/media/')) {
     cleanPath = cleanPath.substring(cleanPath.indexOf('/media/'))
-  } else if (cleanPath.startsWith('http')) {
-    return cleanPath
+  } else {
+    // If it's a relative path without /media/, add it
+    const relativePart = cleanPath.startsWith('/') ? cleanPath.slice(1) : cleanPath
+    cleanPath = `/media/${relativePart}`
+    console.log('[IMAGE URL] Path relative forced with media:', cleanPath);
   }
 
   const baseUrl = getBaseUrl()
+  const normalizedBase = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl
   const normalizedPath = cleanPath.startsWith('/') ? cleanPath : `/${cleanPath}`
-  return `${baseUrl}${normalizedPath}`
+  
+  const finalUrl = `${normalizedBase}${normalizedPath}`
+  console.log('[IMAGE URL] Final Resolved URL:', finalUrl);
+  
+  return finalUrl
 }

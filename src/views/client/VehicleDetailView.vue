@@ -7,10 +7,12 @@ import {
   ArrowLeft, ArrowRight, Calendar, ShieldCheck, Fuel,
   Settings2, Users, MapPin, Star, CheckCircle2, Zap,
   Gauge, CarFront, Info,
-  ChevronLeft, ChevronRight, Heart
+  ChevronLeft, ChevronRight, LocateFixed
 } from 'lucide-vue-next'
 import api from '../../api/axios'
 import { getImageUrl } from '../../utils/imageUrl'
+import L from 'leaflet'
+import 'leaflet/dist/leaflet.css'
 
 const route = useRoute()
 const router = useRouter()
@@ -46,6 +48,8 @@ const bookingForm = ref({
   fecha_fin: '',
   lugar_recogida: 'Sucursal Central',
   lugar_entrega: 'Sucursal Central',
+  coords_recogida: null as [number, number] | null,
+  coords_entrega: null as [number, number] | null,
   chofer: null as boolean | null,
   solicitudes_especiales: '',
   codigo_promocion: ''
@@ -72,15 +76,13 @@ const estimatedTotal = computed(() => {
 
 const todayStr = new Date().toISOString().split('T')[0]
 
-/* ─── Wishlist ─── */
-const wishlisted = ref(false)
-
 /* ─── Section Animations ─── */
 
 let observer: IntersectionObserver | null = null
 
 onMounted(() => {
   fetchVehicle()
+  initMap()
   // Intersection observer for fade-in animations
   observer = new IntersectionObserver((entries) => {
     entries.forEach(e => {
@@ -169,6 +171,102 @@ function scrollRelated(dir: number) {
   relatedScrollEl.value?.scrollBy({ left: dir * 340, behavior: 'smooth' })
 }
 
+/* ─── Map Logic ─── */
+const mapContainer = ref<HTMLElement | null>(null)
+let mapInstance: L.Map | null = null
+let markerStart: L.Marker | null = null
+let markerEnd: L.Marker | null = null
+
+const activeLocationType = ref<'recogida' | 'entrega'>('recogida')
+
+function initMap() {
+  if (!mapContainer.value) return
+
+  // CDMX default coords
+  const center: [number, number] = [19.4326, -99.1332]
+  mapInstance = L.map(mapContainer.value, {
+    scrollWheelZoom: false
+  }).setView(center, 13)
+
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap contributors'
+  }).addTo(mapInstance)
+
+  // Fix Leaflet Default Icon issue
+  const DefaultIcon = L.icon({
+    iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
+    shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
+    iconSize: [25, 41],
+    iconAnchor: [12, 41]
+  })
+  L.Marker.prototype.options.icon = DefaultIcon
+
+  mapInstance.on('click', async (e: L.LeafletMouseEvent) => {
+    const { lat, lng } = e.latlng
+    setPlace(lat, lng, activeLocationType.value)
+  })
+}
+
+async function setPlace(lat: number, lng: number, type: 'recogida' | 'entrega') {
+  if (!mapInstance) return
+  
+  const iconHtml = type === 'recogida' 
+    ? '<div class="map-marker start"><div class="marker-dot"></div></div>'
+    : '<div class="map-marker end"><div class="marker-dot"></div></div>'
+
+  const customIcon = L.divIcon({
+    html: iconHtml,
+    className: 'custom-div-icon',
+    iconSize: [30, 30],
+    iconAnchor: [15, 15]
+  })
+
+  if (type === 'recogida') {
+    if (markerStart) markerStart.remove()
+    markerStart = L.marker([lat, lng], { icon: customIcon }).addTo(mapInstance)
+    bookingForm.value.coords_recogida = [lat, lng]
+    if (!markerEnd) mapInstance.panTo([lat, lng])
+  } else {
+    if (markerEnd) markerEnd.remove()
+    markerEnd = L.marker([lat, lng], { icon: customIcon }).addTo(mapInstance)
+    bookingForm.value.coords_entrega = [lat, lng]
+    if (!markerStart) mapInstance.panTo([lat, lng])
+  }
+
+  // Reverse Geocoding via Nominatim
+  try {
+    const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`, {
+      headers: {
+        'User-Agent': 'rentacarros_frontend_vue'
+      }
+    })
+    const data = await res.json()
+    if (data && data.display_name) {
+      if (type === 'recogida') bookingForm.value.lugar_recogida = data.display_name
+      else bookingForm.value.lugar_entrega = data.display_name
+    }
+  } catch (err) {
+    console.error('Error in reverse geocoding:', err)
+    const addr = `${lat.toFixed(4)}, ${lng.toFixed(4)}`
+    if (type === 'recogida') bookingForm.value.lugar_recogida = addr
+    else bookingForm.value.lugar_entrega = addr
+  }
+}
+
+async function useCurrentLocation() {
+  if (!navigator.geolocation) return
+  
+  navigator.geolocation.getCurrentPosition(async (pos) => {
+    const { latitude, longitude } = pos.coords
+    if (mapInstance) {
+      mapInstance.setView([latitude, longitude], 15)
+      setPlace(latitude, longitude, activeLocationType.value)
+    }
+  }, (err) => {
+    console.error('Geolocation error:', err)
+  })
+}
+
 </script>
 
 <template>
@@ -228,9 +326,6 @@ function scrollRelated(dir: number) {
               <div class="vd-img-overlay-top">
                 <button @click="router.back()" class="vd-back-btn">
                   <ArrowLeft :size="18" />
-                </button>
-                <button @click="wishlisted = !wishlisted" class="vd-wish-btn" :class="{ active: wishlisted }">
-                  <Heart :size="18" :fill="wishlisted ? 'currentColor' : 'none'" />
                 </button>
               </div>
               <!-- Gallery Nav (if multiple images) -->
@@ -380,22 +475,67 @@ function scrollRelated(dir: number) {
               />
             </div>
 
-            <!-- Location -->
-            <div class="vd-form-group">
-              <label><MapPin :size="14" /> Punto de Recogida</label>
-              <select v-model="bookingForm.lugar_recogida">
-                <option>Sucursal Central</option>
-                <option>Aeropuerto Internacional</option>
-                <option>Terminal de Buses</option>
-              </select>
-            </div>
-            <div class="vd-form-group">
-              <label><MapPin :size="14" /> Punto de Entrega</label>
-              <select v-model="bookingForm.lugar_entrega">
-                <option>Sucursal Central</option>
-                <option>Aeropuerto Internacional</option>
-                <option>Misma que la recogida</option>
-              </select>
+            <!-- Location with Map Integration -->
+            <div class="vd-location-section">
+              <div class="vd-picker-header">
+                <label><MapPin :size="14" /> Ubicación en el Mapa</label>
+                <div class="vd-picker-tabs">
+                  <button 
+                    @click="activeLocationType = 'recogida'" 
+                    :class="{ active: activeLocationType === 'recogida' }"
+                    class="vd-tab-btn"
+                    type="button"
+                  >
+                    Recogida
+                  </button>
+                  <button 
+                    @click="activeLocationType = 'entrega'" 
+                    :class="{ active: activeLocationType === 'entrega' }"
+                    class="vd-tab-btn"
+                    type="button"
+                  >
+                    Entrega
+                  </button>
+                </div>
+              </div>
+              
+              <div class="vd-map-wrapper">
+                <div ref="mapContainer" class="vd-map-instance"></div>
+                <div class="vd-map-overlay">
+                  <div class="vd-map-hint glass-panel">
+                    <Info :size="12" />
+                    <span>Pulsa el mapa para fijar la {{ activeLocationType }}</span>
+                  </div>
+                </div>
+                <!-- Location Button -->
+                <button 
+                  class="vd-my-location-btn" 
+                  @click="useCurrentLocation" 
+                  type="button"
+                  title="Usar mi ubicación actual"
+                >
+                  <LocateFixed :size="18" />
+                </button>
+              </div>
+
+              <div class="vd-location-inputs">
+                <div v-show="activeLocationType === 'recogida'" class="vd-form-group animate-in">
+                  <label>Punto de Recogida</label>
+                  <input 
+                    v-model="bookingForm.lugar_recogida"
+                    type="text"
+                    placeholder="Calle, número, colonia..."
+                  />
+                </div>
+                <div v-show="activeLocationType === 'entrega'" class="vd-form-group animate-in">
+                  <label>Punto de Entrega</label>
+                  <input 
+                    v-model="bookingForm.lugar_entrega"
+                    type="text"
+                    placeholder="Calle, número, colonia..."
+                  />
+                </div>
+              </div>
             </div>
 
             <!-- Chofer Toggle -->
@@ -1126,23 +1266,177 @@ function scrollRelated(dir: number) {
   border: 1px solid rgba(239, 68, 68, 0.2);
 }
 
-.vd-book-btn {
-  width: 100%;
-  padding: 1rem;
-  border-radius: 14px;
-  font-weight: 800;
-  font-size: 1rem;
-  background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
-  color: white;
+/* ═══════════════════════════════════════════
+   LOCATION PICKER & MAP
+   ═══════════════════════════════════════════ */
+.vd-location-section {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.vd-picker-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.vd-picker-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  background: var(--bg-secondary);
+  padding: 0.35rem;
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+}
+
+.vd-tab-btn {
+  background: transparent;
   border: none;
+  border-radius: 8px;
+  padding: 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-muted);
   cursor: pointer;
+  transition: all 0.2s;
+}
+
+.vd-tab-btn.active {
+  background: var(--bg-surface);
+  color: var(--accent-primary);
+  box-shadow: var(--shadow-sm);
+}
+
+.vd-map-wrapper {
+  position: relative;
+  height: 220px;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+}
+
+.vd-map-instance {
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+
+.vd-map-overlay {
+  position: absolute;
+  top: 10px;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.vd-my-location-btn {
+  position: absolute;
+  bottom: 20px;
+  right: 12px;
+  width: 40px;
+  height: 40px;
+  background: white;
+  border-radius: 8px;
+  border: 2px solid rgba(0,0,0,0.2);
+  color: #333;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.6rem;
-  animation: pulseGlow 3s ease-in-out infinite;
+  cursor: pointer;
+  z-index: 10;
   transition: all 0.2s;
-  font-family: inherit;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+}
+
+.vd-my-location-btn:hover {
+  background: #f4f4f4;
+  color: var(--accent-primary);
+}
+
+[data-theme="dark"] .vd-my-location-btn {
+  background: var(--bg-surface);
+  border-color: var(--border-color);
+  color: var(--text-primary);
+}
+
+.vd-map-hint {
+  padding: 0.4rem 0.8rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: rgba(10, 10, 15, 0.8);
+  border-radius: 99px;
+  color: var(--text-secondary);
+}
+
+.vd-location-inputs {
+  min-height: 70px;
+}
+
+.animate-in {
+  animation: slideFadeIn 0.3s ease-out;
+}
+
+@keyframes slideFadeIn {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Custom Marker Styles (used in JS) */
+:deep(.map-marker) {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 3px solid white;
+  box-shadow: 0 0 10px rgba(0,0,0,0.3);
+  position: relative;
+}
+:deep(.map-marker.start) { background: #6366f1; }
+:deep(.map-marker.end) { background: #10b981; }
+:deep(.marker-dot) {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 6px;
+  height: 6px;
+  background: white;
+  border-radius: 50%;
+}
+
+/* Fix Leaflet attribution link color */
+:deep(.leaflet-control-attribution) {
+  background: var(--bg-secondary) !important;
+  color: var(--text-muted) !important;
+  font-size: 0.6rem !important;
+}
+:deep(.leaflet-control-attribution a) {
+  color: var(--accent-primary) !important;
+}
+
+/* Adjust sticky booking card for new height */
+.vd-booking-card {
+  position: sticky;
+  top: 100px;
+  background: var(--glass-bg);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  border: 1px solid var(--glass-border);
+  border-radius: 24px;
+  padding: 1.5rem 2rem; /* Reduced top/bottom padding slightly */
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem; /* Reduced gap slightly */
 }
 .vd-book-btn:hover:not(:disabled) {
   transform: translateY(-2px);

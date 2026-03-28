@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {
-  Fuel, Settings2, Users, ArrowRight, Heart
+  Fuel, Settings2, Users, ArrowRight
 } from 'lucide-vue-next'
 import { getImageUrl } from '../utils/imageUrl'
 
@@ -15,7 +15,6 @@ defineProps<{
     <div class="v-img-wrap">
       <img :src="getImageUrl(vehicle.foto_principal)" :alt="vehicle.marca" />
       <div v-if="showPromo && vehicle.promocion" class="v-badge-promo">Oferta</div>
-      <button class="v-wish"><Heart :size="18" /></button>
     </div>
     <div class="v-body">
       <span class="v-cat">{{ vehicle.categoria || 'Estándar' }}</span>

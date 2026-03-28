@@ -2,6 +2,7 @@
 import { ref } from "vue";
 import { useRouter } from "vue-router";
 import api from "../../api/axios";
+import { authService } from "../../services/authService";
 import {
   User,
   Mail,
@@ -40,9 +41,7 @@ async function handleRegister() {
     const { access, refresh, usuario } = res.data;
 
     // Auto-login after registration
-    localStorage.setItem("rentacarros-token", access);
-    localStorage.setItem("rentacarros-refresh", refresh);
-    localStorage.setItem("rentacarros-role", usuario.role);
+    authService.saveSession({ access, refresh, role: usuario.role });
 
     success.value = true;
     setTimeout(() => {

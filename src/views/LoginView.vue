@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import api from '../api/axios'
+import { authService } from '../services/authService'
 import { Lock, Mail, AlertCircle, Shield, CarFront, KeyRound } from 'lucide-vue-next'
 
 const router = useRouter()
@@ -16,9 +17,7 @@ async function handleLogin() {
   try {
     const res = await api.post('auth/login/', { email: email.value, password: password.value })
     const { access, refresh, usuario } = res.data
-    localStorage.setItem('rentacarros-token', access)
-    localStorage.setItem('rentacarros-refresh', refresh)
-    localStorage.setItem('rentacarros-role', usuario.role)
+    authService.saveSession({ access, refresh, role: usuario.role })
     
     // Redirección por rol
     if (usuario.role === 'admin') {

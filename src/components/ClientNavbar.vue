@@ -3,7 +3,7 @@ import { ref, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { 
   Car, User, LogOut, Menu, X, Bell, 
-  Sun, Moon, FileText, Heart, Briefcase
+  Sun, Moon, FileText, Briefcase
 } from 'lucide-vue-next'
 import { useTheme } from '../composables/useTheme'
 
@@ -83,9 +83,6 @@ onUnmounted(() => {
               </router-link>
               <router-link to="/mis-rentas" class="dropdown-item">
                 <Briefcase :size="16" /> Mis Rentas
-              </router-link>
-              <router-link to="/favoritos" class="dropdown-item">
-                <Heart :size="16" /> Favoritos
               </router-link>
               <router-link to="/facturas" class="dropdown-item">
                 <FileText :size="16" /> Mis Facturas

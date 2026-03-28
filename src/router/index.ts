@@ -1,7 +1,9 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { isTokenExpired, forceLogout } from '../api/axios'
 
 const router = createRouter({
   history: createWebHistory(),
+// ...
   routes: [
     // --- CLIENT ROUTES ---
     {
@@ -55,11 +57,6 @@ const router = createRouter({
       path: '/mis-rentas',
       name: 'mis-rentas',
       redirect: { path: '/perfil', query: { tab: 'rentas' } }
-    },
-    {
-      path: '/favoritos',
-      name: 'favoritos',
-      redirect: { path: '/perfil', query: { tab: 'favoritos' } }
     },
     {
       path: '/reservar/:id',
@@ -158,6 +155,13 @@ const router = createRouter({
 router.beforeEach((to, _from) => {
   const token = localStorage.getItem('rentacarros-token')
   const role = localStorage.getItem('rentacarros-role')
+
+  // Prevent entering with an expired token
+  if (token && isTokenExpired(token)) {
+    console.log('[ROUTER] Token expired. Removing and redirecting...')
+    forceLogout()
+    if (!to.meta.public) return '/login'
+  }
 
   // 1. If the route is NOT public and there's no token, go to login
   if (!to.meta.public && !token) {

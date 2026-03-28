@@ -18,9 +18,11 @@ import {
   Upload,
   AlertCircle,
   CheckCircle2,
+  Send,
+  Tag,
+  Plus,
   CarFront,
   ArrowRight,
-  Plus,
 } from "lucide-vue-next";
 import { getImageUrl } from "../../utils/imageUrl";
 import { authService } from "../../services/authService";
@@ -52,19 +54,33 @@ const user = ref<Usuario | null>(null);
 const loading = ref(true);
 
 async function fetchProfileData() {
+  const token = localStorage.getItem('rentacarros-token');
+  if (!token) {
+    router.push('/login');
+    return;
+  }
+
   loading.value = true;
   try {
+    // We try to get everything in parallel but catch individually to not block the whole UI
     const [rentList, docList, meData] = await Promise.all([
-      rentaService.listarCliente(),
-      documentoService.listarCliente(),
-      authService.me(),
+      rentaService.listarCliente().catch(() => []), 
+      documentoService.listarCliente().catch(() => []),
+      authService.me().catch(err => {
+        if (err.response?.status === 401 || err.response?.status === 403) {
+          router.push('/login');
+        }
+        return null;
+      }),
     ]);
+
     rentas.value = rentList;
     documentos.value = docList;
     user.value = meData;
   } catch (e) {
-    console.error("Error loading profile data", e);
+    console.error("General error loading profile data", e);
   } finally {
+    // Ensure we stop the spinner after a reasonable time or finishing
     loading.value = false;
   }
 }
@@ -207,7 +223,13 @@ const isDocVerified = (tipo: string) => {
   return documentos.value.some(d => d.tipo_documento === tipo && d.verificado);
 };
 
-onMounted(fetchProfileData);
+onMounted(() => {
+  fetchProfileData();
+  // Safe timeout to stop loading if something hangs
+  setTimeout(() => {
+    if (loading.value) loading.value = false;
+  }, 10000);
+});
 </script>
 
 <template>
@@ -220,7 +242,7 @@ onMounted(fetchProfileData);
         <p>Sincronizando tu perfil...</p>
       </div>
 
-      <div v-else class="profile-layout-grid">
+      <div v-else-if="user" class="profile-layout-grid">
         <!-- Sidebar Navigation -->
         <aside class="sidebar-premium glass-panel">
           <div class="user-profile-header">
@@ -370,9 +392,10 @@ onMounted(fetchProfileData);
                 Aún no tienes reservaciones. Explora nuestra flota premium
                 ahora.
               </p>
-              <router-link to="/" class="btn-primary-premium"
-                >Explorar Vehículos</router-link
-              >
+              <router-link to="/" class="btn-primary-premium">
+                <CarFront :size="20" />
+                Explorar Vehículos
+              </router-link>
             </div>
 
             <div v-else class="premium-rentals-grid">
@@ -558,63 +581,88 @@ onMounted(fetchProfileData);
     <ClientFooter />
 
     <!-- Ticket Support Modal -->
-    <div v-if="showTicketModal" class="modal-overlay">
-      <div class="modal-content glass-panel" style="max-width: 550px; text-align: left;">
-        <div class="modal-header" style="text-align: center;">
-          <h3>Nuevo Ticket de Soporte</h3>
-          <p>Cuéntanos tu problema y un agente te ayudará en breve.</p>
-        </div>
+    <Transition name="modal-bounce">
+      <div v-if="showTicketModal" class="modal-overlay" @click.self="showTicketModal = false">
+        <div class="modal-content glass-panel ticket-modal">
+          <div class="modal-decoration">
+            <div class="deco-circle"></div>
+            <LifeBuoy :size="48" class="deco-icon" />
+          </div>
 
-        <div class="ticket-form-body mt-4">
-          <div class="vd-form-group">
-            <label>Asunto o Título</label>
-            <input v-model="newTicket.titulo" type="text" placeholder="Ej: Problemas con el pago" class="glass-input" />
+          <div class="modal-header">
+            <h3>Centro de Apoyo</h3>
+            <p>Describe tu inconveniente y nuestro equipo elite te contactará.</p>
+          </div>
+
+          <div class="ticket-form-body">
+            <!-- Asunto -->
+            <div class="p-field">
+              <label>¿Cuál es el motivo?</label>
+              <div class="input-with-icon">
+                <FileText :size="18" />
+                <input 
+                  v-model="newTicket.titulo" 
+                  type="text" 
+                  placeholder="Ej: Problemas con mi reserva actual" 
+                />
+              </div>
+            </div>
+            
+            <div class="p-grid">
+              <!-- Categoría -->
+              <div class="p-field">
+                <label>Categoría</label>
+                <div class="input-with-icon">
+                  <Tag :size="18" />
+                  <select v-model="newTicket.categoria">
+                    <option value="consulta">Consulta General</option>
+                    <option value="pago">Pagos y Facturas</option>
+                    <option value="vehiculo">Sobre el vehículo</option>
+                    <option value="verificacion">Identidad</option>
+                    <option value="otro">Otros</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Renta -->
+              <div class="p-field">
+                <label>Reserva (Opcional)</label>
+                <div class="input-with-icon">
+                  <Briefcase :size="18" />
+                  <select v-model="newTicket.renta">
+                    <option value="">Ninguna</option>
+                    <option v-for="r in rentas" :key="r.id" :value="r.id">
+                      #{{ r.id }} - {{ r.vehiculo_marca }}
+                    </option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- Descripción -->
+            <div class="p-field">
+              <label>Detalles del caso</label>
+              <textarea 
+                v-model="newTicket.descripcion" 
+                rows="4" 
+                placeholder="Explica detalladamente qué sucedió..."
+              ></textarea>
+            </div>
           </div>
           
-          <div class="identity-grid mt-4">
-            <div class="vd-form-group">
-              <label>Categoría</label>
-              <select v-model="newTicket.categoria" class="glass-input">
-                <option value="consulta">Consulta General</option>
-                <option value="pago">Pagos y Facturas</option>
-                <option value="vehiculo">Sobre el vehículo</option>
-                <option value="verificacion">Verificación de Identidad</option>
-                <option value="otro">Otro</option>
-              </select>
-            </div>
-            <div class="vd-form-group">
-              <label>Renta Relacionada (Opcional)</label>
-              <select v-model="newTicket.renta" class="glass-input">
-                <option value="">Ninguna</option>
-                <option v-for="r in rentas" :key="r.id" :value="r.id">
-                  Reserva #{{ r.id }} - {{ r.vehiculo_marca }}
-                </option>
-              </select>
-            </div>
+          <div class="modal-actions-premium">
+            <button @click="showTicketModal = false" class="btn-cancel-premium">
+              Cerrar
+            </button>
+            <button @click="submitTicket" class="btn-confirm-premium" :disabled="sendingTicket">
+              <span v-if="!sendingTicket">Enviar Solicitud</span>
+              <span v-else class="mini-spinner white"></span>
+              <Send v-if="!sendingTicket" :size="18" />
+            </button>
           </div>
-
-          <div class="vd-form-group mt-4">
-            <label>Descripción detallada</label>
-            <textarea 
-              v-model="newTicket.descripcion" 
-              rows="4" 
-              placeholder="Escribe aquí los detalles de tu problema..."
-              class="glass-input"
-              style="resize: none;"
-            ></textarea>
-          </div>
-        </div>
-        
-        <div class="modal-actions mt-6">
-          <button @click="showTicketModal = false" class="btn-cancel">Cancelar</button>
-          <button @click="submitTicket" class="btn-confirm" :disabled="sendingTicket">
-            <LifeBuoy v-if="!sendingTicket" :size="16" />
-            <span v-else class="mini-spinner"></span>
-            {{ sendingTicket ? 'Enviando...' : 'Crear Ticket' }}
-          </button>
         </div>
       </div>
-    </div>
+    </Transition>
 
     <!-- Toast Notification -->
     <div v-if="notification.show" :class="['toast-notification', notification.type]">
@@ -734,20 +782,27 @@ onMounted(fetchProfileData);
 
 /* View Header */
 .view-header {
-  margin-bottom: 3rem;
+  margin-bottom: 3.5rem;
+  border-left: 5px solid var(--accent-primary);
+  padding-left: 2rem;
+  position: relative;
 }
 .view-header h1,
 .view-header h2 {
-  font-size: 2.5rem;
-  font-weight: 900;
-  margin-bottom: 0.5rem;
+  font-size: 2.75rem;
+  font-weight: 950;
+  margin-bottom: 0.75rem;
+  letter-spacing: -0.04em;
+  line-height: 1;
 }
 .view-header h1 span {
   color: var(--accent-primary);
+  opacity: 0.9;
 }
 .view-header p {
-  font-size: 1.1rem;
-  color: var(--text-secondary);
+  font-size: 1.15rem;
+  color: var(--text-muted);
+  font-weight: 500;
 }
 
 /* Stats Cards */
@@ -758,35 +813,41 @@ onMounted(fetchProfileData);
   margin-bottom: 3rem;
 }
 .stat-card {
-  padding: 2rem;
-  border-radius: 24px;
+  padding: 2.25rem;
+  border-radius: 28px;
   display: flex;
   align-items: center;
   gap: 1.5rem;
-  transition: transform 0.3s;
+  transition: all 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+  border: 1px solid var(--border-color);
+  background: linear-gradient(135deg, var(--bg-surface), rgba(255, 255, 255, 0.02));
 }
 .stat-card:hover {
-  transform: translateY(-5px);
+  transform: translateY(-8px);
+  border-color: var(--accent-primary);
+  box-shadow: 0 15px 30px rgba(0, 0, 0, 0.15);
 }
 .stat-icon {
-  width: 50px;
-  height: 50px;
-  border-radius: 14px;
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
   display: flex;
   align-items: center;
   justify-content: center;
+  font-size: 1.25rem;
+  box-shadow: 0 8px 15px rgba(0, 0, 0, 0.1);
 }
 .stat-icon.blue {
-  background: rgba(59, 130, 246, 0.1);
-  color: #3b82f6;
+  background: linear-gradient(135deg, #3b82f6, #60a5fa);
+  color: white;
 }
 .stat-icon.green {
-  background: rgba(16, 185, 129, 0.1);
-  color: #10b981;
+  background: linear-gradient(135deg, #10b981, #34d399);
+  color: white;
 }
 .stat-icon.purple {
-  background: rgba(139, 92, 246, 0.1);
-  color: #8b5cf6;
+  background: linear-gradient(135deg, #8b5cf6, #a78bfa);
+  color: white;
 }
 .stat-label {
   display: block;
@@ -799,6 +860,63 @@ onMounted(fetchProfileData);
 .stat-value {
   font-size: 1.8rem;
   font-weight: 900;
+}
+
+/* Empty States Mega */
+.empty-mega {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 6rem 3rem;
+  text-align: center;
+  border-radius: 40px;
+  background: radial-gradient(circle at top right, rgba(99, 102, 241, 0.05), transparent);
+  margin-top: 1rem;
+}
+
+.mega-icon {
+  width: 140px;
+  height: 140px;
+  background: var(--accent-glow);
+  color: var(--accent-primary);
+  border-radius: 35% 65% 70% 30% / 30% 40% 60% 70%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 2.5rem;
+  animation: blobFloat 8s ease-in-out infinite;
+  box-shadow: 0 20px 40px rgba(99, 102, 241, 0.15);
+}
+
+@keyframes blobFloat {
+  0%, 100% { 
+    transform: translateY(0) rotate(0deg); 
+    border-radius: 35% 65% 70% 30% / 30% 40% 60% 70%; 
+  }
+  33% {
+    border-radius: 60% 40% 30% 70% / 60% 30% 70% 40%;
+  }
+  66% {
+    transform: translateY(-20px) rotate(5deg);
+    border-radius: 40% 60% 70% 30% / 40% 70% 30% 60%;
+  }
+}
+
+.empty-mega h3 {
+  font-size: 2.25rem;
+  font-weight: 900;
+  margin-bottom: 1.25rem;
+  letter-spacing: -0.03em;
+  color: var(--text-primary);
+}
+
+.empty-mega p {
+  font-size: 1.15rem;
+  color: var(--text-secondary);
+  max-width: 460px;
+  margin-bottom: 3rem;
+  line-height: 1.7;
 }
 
 /* Dashboard Secondary Grid */
@@ -830,8 +948,15 @@ onMounted(fetchProfileData);
   gap: 1.5rem;
   padding: 1.25rem;
   background: rgba(255, 255, 255, 0.03);
-  border-radius: 16px;
+  border-radius: 20px;
   position: relative;
+  border: 1px solid transparent;
+  transition: all 0.3s;
+}
+.mini-item:hover {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: var(--border-color);
+  transform: scale(1.01);
 }
 .item-car-icon {
   width: 40px;
@@ -1016,21 +1141,27 @@ onMounted(fetchProfileData);
   gap: 1rem;
 }
 
-/* Buttons */
+/* Buttons Premium */
 .btn-primary-premium {
-  background: var(--accent-primary);
+  background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
   color: white;
   border: none;
-  padding: 1rem 2.5rem;
-  border-radius: 14px;
+  padding: 1.25rem 3rem;
+  border-radius: 18px;
   font-weight: 800;
+  font-size: 1.05rem;
   cursor: pointer;
-  transition: all 0.3s;
-  box-shadow: 0 10px 20px rgba(99, 102, 241, 0.3);
+  transition: all 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: 0 10px 25px rgba(99, 102, 241, 0.25);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  text-decoration: none;
+  font-family: inherit;
 }
 .btn-primary-premium:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 15px 30px rgba(99, 102, 241, 0.4);
+  transform: translateY(-5px) scale(1.02);
+  box-shadow: 0 15px 35px rgba(99, 102, 241, 0.35);
 }
 .btn-secondary-sm:hover,
 .btn-accent-sm:hover {
@@ -1051,92 +1182,179 @@ onMounted(fetchProfileData);
   animation: fadeIn 0.3s ease;
 }
 
-.modal-content {
-  width: 90%;
-  max-width: 450px;
-  padding: 2.5rem;
-  border-radius: 24px;
-  text-align: center;
-  border: 1px solid var(--border-color);
-  animation: slideUp 0.3s ease;
+/* Premium Ticket Modal */
+.ticket-modal {
+  max-width: 600px;
+  position: relative;
+  overflow: visible;
+  padding: 3.5rem 2.5rem 2.5rem;
 }
 
-.modal-header h3 {
-  font-size: 1.5rem;
+.modal-decoration {
+  position: absolute;
+  top: -40px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+}
+
+.deco-circle {
+  width: 80px;
+  height: 80px;
+  background: var(--accent-primary);
+  border-radius: 50%;
+  box-shadow: 0 10px 30px rgba(99, 102, 241, 0.4);
+  position: absolute;
+  z-index: -1;
+}
+
+.deco-icon {
+  width: 80px;
+  height: 80px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  padding: 1.25rem;
+}
+
+.ticket-form-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  margin-top: 1.5rem;
+}
+
+.p-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  text-align: left;
+}
+
+.p-field label {
+  font-size: 0.75rem;
   font-weight: 800;
-  margin-bottom: 0.5rem;
-}
-
-.modal-header p {
-  color: var(--text-secondary);
-  font-size: 0.95rem;
-  margin-bottom: 2rem;
-}
-
-.modal-price-box {
-  background: rgba(255, 255, 255, 0.03);
-  padding: 1.5rem;
-  border-radius: 16px;
-  margin-bottom: 2.5rem;
-  border: 1px dashed var(--border-color);
-}
-
-.modal-price-box span {
-  display: block;
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: var(--text-muted);
   text-transform: uppercase;
-  margin-bottom: 0.5rem;
-}
-
-.modal-price-box strong {
-  font-size: 2.5rem;
-  font-weight: 900;
   color: var(--accent-primary);
+  letter-spacing: 0.05em;
+  padding-left: 0.5rem;
 }
 
-.modal-actions {
+.input-with-icon {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  padding: 0 1.25rem;
+  transition: all 0.3s;
+}
+
+.input-with-icon:focus-within {
+  border-color: var(--accent-primary);
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow: 0 0 0 4px var(--accent-glow);
+}
+
+.input-with-icon svg {
+  color: var(--text-muted);
+}
+
+.input-with-icon input,
+.input-with-icon select {
+  flex: 1;
+  background: transparent;
+  border: none;
+  padding: 1rem 0;
+  color: var(--text-primary);
+  font-weight: 600;
+  outline: none;
+}
+
+.p-field textarea {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  padding: 1.25rem;
+  color: var(--text-primary);
+  font-weight: 500;
+  outline: none;
+  transition: all 0.3s;
+  resize: none;
+}
+
+.p-field textarea:focus {
+  border-color: var(--accent-primary);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.p-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 1rem;
 }
 
-.btn-cancel {
+.modal-actions-premium {
+  display: grid;
+  grid-template-columns: 0.8fr 1.2fr;
+  gap: 1rem;
+  margin-top: 2.5rem;
+}
+
+.btn-cancel-premium {
   background: transparent;
-  color: var(--text-secondary);
   border: 1px solid var(--border-color);
+  border-radius: 14px;
   padding: 1rem;
-  border-radius: 12px;
+  color: var(--text-secondary);
   font-weight: 700;
   cursor: pointer;
   transition: all 0.3s;
 }
 
-.btn-cancel:hover {
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--text-primary);
-}
-
-.btn-confirm {
+.btn-confirm-premium {
   background: var(--accent-primary);
-  color: white;
   border: none;
+  border-radius: 14px;
   padding: 1rem;
-  border-radius: 12px;
+  color: white;
   font-weight: 800;
-  cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
-  transition: all 0.3s;
-  box-shadow: 0 4px 15px rgba(99, 102, 241, 0.2);
+  gap: 0.75rem;
+  cursor: pointer;
+  transition: all 0.4s;
+  box-shadow: 0 6px 20px rgba(99, 102, 241, 0.3);
 }
 
-.btn-confirm:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 25px rgba(99, 102, 241, 0.4);
+.btn-confirm-premium:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 30px rgba(99, 102, 241, 0.4);
+}
+
+.btn-confirm-premium:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.mini-spinner.white {
+  border-top-color: white;
+}
+
+/* Modal Animation */
+.modal-bounce-enter-active {
+  transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+.modal-bounce-leave-active {
+  transition: all 0.3s cubic-bezier(0.6, -0.28, 0.735, 0.045);
+}
+.modal-bounce-enter-from,
+.modal-bounce-leave-to {
+  opacity: 0;
+  transform: scale(0.9) translateY(20px);
 }
 
 /* Toasts */
