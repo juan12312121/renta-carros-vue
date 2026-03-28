@@ -182,40 +182,42 @@ const activeLocationType = ref<'recogida' | 'entrega'>('recogida')
 function initMap() {
   if (!mapContainer.value) return
 
-  // Esperar a que el layout se asiente (importante para Glassmorphism)
+  // Dar tiempo al navegador para que el contenedor tenga tamaño (Critico en Glassmorphism)
   setTimeout(() => {
     if (!mapContainer.value || mapInstance) return
 
-    // CDMX coords
+    // Coordenadas Ciudad de México por defecto
     const center: [number, number] = [19.4326, -99.1332]
     
-    // CartoDB Dark Matter para diseño Premium
+    // Inicializar mapa
     mapInstance = L.map(mapContainer.value, {
       scrollWheelZoom: false,
-      zoomControl: false
+      zoomControl: true
     }).setView(center, 13)
 
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-      attribution: '&copy; CartoDB &copy; OpenStreetMap',
-      subdomains: 'abcd',
-      maxZoom: 20
+    // Proveedor estándar OSM (muy estable)
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap contributors'
     }).addTo(mapInstance)
 
-    // Reparar dimensiones si Leaflet calculó mal al inicio
+    // Forzar recalculo de dimensiones
     mapInstance.invalidateSize()
     
-    // Forzar redibujado cada 500ms los primeros 2 segundos si es necesario
-    let checks = 0
-    const interval = setInterval(() => {
+    // Arreglo Nuclear: seguramos que el mapa se estira cada pocos ms al inicio
+    let attempts = 0
+    const checkSize = setInterval(() => {
       mapInstance?.invalidateSize()
-      if (++checks > 4) clearInterval(interval)
-    }, 500)
+      if (++attempts > 5) clearInterval(checkSize)
+    }, 400)
 
+    // Fix de Iconos usando URLs absolutas para evitar fallos en Vercel
     const DefaultIcon = L.icon({
       iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
       shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
       iconSize: [25, 41],
-      iconAnchor: [12, 41]
+      iconAnchor: [12, 41],
+      popupAnchor: [1, -34],
     })
     L.Marker.prototype.options.icon = DefaultIcon
 
@@ -223,7 +225,7 @@ function initMap() {
       const { lat, lng } = e.latlng
       setPlace(lat, lng, activeLocationType.value)
     })
-  }, 300)
+  }, 500)
 }
 
 async function setPlace(lat: number, lng: number, type: 'recogida' | 'entrega') {
