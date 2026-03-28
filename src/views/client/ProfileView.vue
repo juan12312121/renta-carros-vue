@@ -1182,179 +1182,92 @@ onMounted(() => {
   animation: fadeIn 0.3s ease;
 }
 
-/* Premium Ticket Modal */
-.ticket-modal {
-  max-width: 600px;
-  position: relative;
-  overflow: visible;
-  padding: 3.5rem 2.5rem 2.5rem;
+.modal-content {
+  width: 90%;
+  max-width: 450px;
+  padding: 2.5rem;
+  border-radius: 24px;
+  text-align: center;
+  border: 1px solid var(--border-color);
+  animation: slideUp 0.3s ease;
 }
 
-.modal-decoration {
-  position: absolute;
-  top: -40px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 10;
-}
-
-.deco-circle {
-  width: 80px;
-  height: 80px;
-  background: var(--accent-primary);
-  border-radius: 50%;
-  box-shadow: 0 10px 30px rgba(99, 102, 241, 0.4);
-  position: absolute;
-  z-index: -1;
-}
-
-.deco-icon {
-  width: 80px;
-  height: 80px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: white;
-  padding: 1.25rem;
-}
-
-.ticket-form-body {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-  margin-top: 1.5rem;
-}
-
-.p-field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  text-align: left;
-}
-
-.p-field label {
-  font-size: 0.75rem;
+.modal-header h3 {
+  font-size: 1.5rem;
   font-weight: 800;
-  text-transform: uppercase;
-  color: var(--accent-primary);
-  letter-spacing: 0.05em;
-  padding-left: 0.5rem;
+  margin-bottom: 0.5rem;
 }
 
-.input-with-icon {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
+.modal-header p {
+  color: var(--text-secondary);
+  font-size: 0.95rem;
+  margin-bottom: 2rem;
+}
+
+.modal-price-box {
   background: rgba(255, 255, 255, 0.03);
-  border: 1px solid var(--border-color);
+  padding: 1.5rem;
   border-radius: 16px;
-  padding: 0 1.25rem;
-  transition: all 0.3s;
+  margin-bottom: 2.5rem;
+  border: 1px dashed var(--border-color);
 }
 
-.input-with-icon:focus-within {
-  border-color: var(--accent-primary);
-  background: rgba(255, 255, 255, 0.05);
-  box-shadow: 0 0 0 4px var(--accent-glow);
-}
-
-.input-with-icon svg {
+.modal-price-box span {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 700;
   color: var(--text-muted);
+  text-transform: uppercase;
+  margin-bottom: 0.5rem;
 }
 
-.input-with-icon input,
-.input-with-icon select {
-  flex: 1;
-  background: transparent;
-  border: none;
-  padding: 1rem 0;
-  color: var(--text-primary);
-  font-weight: 600;
-  outline: none;
+.modal-price-box strong {
+  font-size: 2.5rem;
+  font-weight: 900;
+  color: var(--accent-primary);
 }
 
-.p-field textarea {
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid var(--border-color);
-  border-radius: 16px;
-  padding: 1.25rem;
-  color: var(--text-primary);
-  font-weight: 500;
-  outline: none;
-  transition: all 0.3s;
-  resize: none;
-}
-
-.p-field textarea:focus {
-  border-color: var(--accent-primary);
-  background: rgba(255, 255, 255, 0.05);
-}
-
-.p-grid {
+.modal-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 1rem;
 }
 
-.modal-actions-premium {
-  display: grid;
-  grid-template-columns: 0.8fr 1.2fr;
-  gap: 1rem;
-  margin-top: 2.5rem;
-}
-
-.btn-cancel-premium {
+.btn-cancel {
   background: transparent;
-  border: 1px solid var(--border-color);
-  border-radius: 14px;
-  padding: 1rem;
   color: var(--text-secondary);
+  border: 1px solid var(--border-color);
+  padding: 1rem;
+  border-radius: 12px;
   font-weight: 700;
   cursor: pointer;
   transition: all 0.3s;
 }
 
-.btn-confirm-premium {
+.btn-cancel:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-primary);
+}
+
+.btn-confirm {
   background: var(--accent-primary);
-  border: none;
-  border-radius: 14px;
-  padding: 1rem;
   color: white;
+  border: none;
+  padding: 1rem;
+  border-radius: 12px;
   font-weight: 800;
+  cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.75rem;
-  cursor: pointer;
-  transition: all 0.4s;
-  box-shadow: 0 6px 20px rgba(99, 102, 241, 0.3);
+  gap: 0.5rem;
+  transition: all 0.3s;
+  box-shadow: 0 4px 15px rgba(99, 102, 241, 0.2);
 }
 
-.btn-confirm-premium:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 10px 30px rgba(99, 102, 241, 0.4);
-}
-
-.btn-confirm-premium:disabled {
-  opacity: 0.7;
-  cursor: not-allowed;
-}
-
-.mini-spinner.white {
-  border-top-color: white;
-}
-
-/* Modal Animation */
-.modal-bounce-enter-active {
-  transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-}
-.modal-bounce-leave-active {
-  transition: all 0.3s cubic-bezier(0.6, -0.28, 0.735, 0.045);
-}
-.modal-bounce-enter-from,
-.modal-bounce-leave-to {
-  opacity: 0;
-  transform: scale(0.9) translateY(20px);
+.btn-confirm:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px rgba(99, 102, 241, 0.4);
 }
 
 /* Toasts */
