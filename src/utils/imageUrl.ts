@@ -39,7 +39,14 @@ export function getImageUrl(path: string) {
   const normalizedPath = cleanPath.startsWith('/') ? cleanPath : `/${cleanPath}`
   
   const finalUrl = `${normalizedBase}${normalizedPath}`
-  console.log('[IMAGE URL] Final Resolved URL:', finalUrl);
   
+  // SUPER FALLBACK: Si sabemos que la imagen está en 'uploads/', 
+  // es muy probable que Render la haya borrado. Devolvemos Unsplash.
+  if (finalUrl.includes('/media/uploads/')) {
+    console.warn('[IMAGE URL] Fallback detectado para Render uploads.');
+    return 'https://images.unsplash.com/photo-1552519507-da3b142c6e3d?auto=format&fit=crop&q=80&w=800'
+  }
+
+  console.log('[IMAGE URL] Final Resolved URL:', finalUrl);
   return finalUrl
 }

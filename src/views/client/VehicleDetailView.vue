@@ -182,29 +182,38 @@ const activeLocationType = ref<'recogida' | 'entrega'>('recogida')
 function initMap() {
   if (!mapContainer.value) return
 
-  // CDMX default coords
-  const center: [number, number] = [19.4326, -99.1332]
-  mapInstance = L.map(mapContainer.value, {
-    scrollWheelZoom: false
-  }).setView(center, 13)
+  // Esperar a que el layout se asiente (importante para Glassmorphism)
+  setTimeout(() => {
+    if (!mapContainer.value || mapInstance) return
 
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '&copy; OpenStreetMap contributors'
-  }).addTo(mapInstance)
+    // CDMX coords
+    const center: [number, number] = [19.4326, -99.1332]
+    mapInstance = L.map(mapContainer.value, {
+      scrollWheelZoom: false,
+      zoomControl: false // Manual reposition later
+    }).setView(center, 13)
 
-  // Fix Leaflet Default Icon issue
-  const DefaultIcon = L.icon({
-    iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
-    shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
-    iconSize: [25, 41],
-    iconAnchor: [12, 41]
-  })
-  L.Marker.prototype.options.icon = DefaultIcon
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap',
+      className: 'map-tiles-filter' // Fix darkness
+    }).addTo(mapInstance)
 
-  mapInstance.on('click', async (e: L.LeafletMouseEvent) => {
-    const { lat, lng } = e.latlng
-    setPlace(lat, lng, activeLocationType.value)
-  })
+    // Fix context size calculation
+    mapInstance.invalidateSize()
+
+    const DefaultIcon = L.icon({
+      iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
+      shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
+      iconSize: [25, 41],
+      iconAnchor: [12, 41]
+    })
+    L.Marker.prototype.options.icon = DefaultIcon
+
+    mapInstance.on('click', (e: L.LeafletMouseEvent) => {
+      const { lat, lng } = e.latlng
+      setPlace(lat, lng, activeLocationType.value)
+    })
+  }, 100)
 }
 
 async function setPlace(lat: number, lng: number, type: 'recogida' | 'entrega') {
@@ -1323,6 +1332,11 @@ async function useCurrentLocation() {
   width: 100%;
   height: 100%;
   z-index: 1;
+}
+
+[data-theme="dark"] .map-tiles-filter {
+  filter: brightness(0.7) contrast(1.2) invert(100%) hue-rotate(180deg) !important;
+  mix-blend-mode: plus-lighter;
 }
 
 .vd-map-overlay {
