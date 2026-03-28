@@ -188,18 +188,28 @@ function initMap() {
 
     // CDMX coords
     const center: [number, number] = [19.4326, -99.1332]
+    
+    // CartoDB Dark Matter para diseño Premium
     mapInstance = L.map(mapContainer.value, {
       scrollWheelZoom: false,
-      zoomControl: false // Manual reposition later
+      zoomControl: false
     }).setView(center, 13)
 
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap',
-      className: 'map-tiles-filter' // Fix darkness
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+      attribution: '&copy; CartoDB &copy; OpenStreetMap',
+      subdomains: 'abcd',
+      maxZoom: 20
     }).addTo(mapInstance)
 
-    // Fix context size calculation
+    // Reparar dimensiones si Leaflet calculó mal al inicio
     mapInstance.invalidateSize()
+    
+    // Forzar redibujado cada 500ms los primeros 2 segundos si es necesario
+    let checks = 0
+    const interval = setInterval(() => {
+      mapInstance?.invalidateSize()
+      if (++checks > 4) clearInterval(interval)
+    }, 500)
 
     const DefaultIcon = L.icon({
       iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
@@ -213,7 +223,7 @@ function initMap() {
       const { lat, lng } = e.latlng
       setPlace(lat, lng, activeLocationType.value)
     })
-  }, 100)
+  }, 300)
 }
 
 async function setPlace(lat: number, lng: number, type: 'recogida' | 'entrega') {
@@ -1332,11 +1342,6 @@ async function useCurrentLocation() {
   width: 100%;
   height: 100%;
   z-index: 1;
-}
-
-[data-theme="dark"] .map-tiles-filter {
-  filter: brightness(0.7) contrast(1.2) invert(100%) hue-rotate(180deg) !important;
-  mix-blend-mode: plus-lighter;
 }
 
 .vd-map-overlay {
